@@ -16,9 +16,9 @@ const paddleInitialY = screenHeight - 30
 const paddleSpeed = 400
 
 const ballSize = 10
-const ballSpeed = 380
+const initialBallSpeed = 380
 const ballInitialX = screenWidth / 2 - ballSize / 2
-const ballInitialY = paddleInitialY - ballSize
+const ballInitialY = paddleInitialY - ballSize - 5
 
 const numBrickCols = 10
 const numBrickRows = 5
@@ -148,10 +148,10 @@ function startGame() {
     const paddle = { x: paddleInitialX, y: paddleInitialY }
     const randNum = Math.random()
     const angle = randNum < 0.5 ? Math.PI / 4 : Math.PI * 3 / 4
-    let gameBallSpeed = ballSpeed
-    const initBallSpeedX = gameBallSpeed * Math.cos(angle)
-    const initBallSpeedY = gameBallSpeed * Math.sin(angle)
-    const ball = { x: ballInitialX, y: ballInitialY, vx: initBallSpeedX, vy: initBallSpeedY }
+    let ballSpeed = initialBallSpeed
+    const initBallSpeedX = ballSpeed * Math.cos(angle)
+    const initBallSpeedY = ballSpeed * Math.sin(angle)
+    const ball = { x: ballInitialX, y: ballInitialY, vx: initBallSpeedX, vy: -initBallSpeedY }
     let movePaddleLeft = false
     let movePaddleRight = false
     function handlePaddleKeyPress(ev) {
@@ -210,6 +210,12 @@ function startGame() {
                 ball.y -= paddleBallColSide.len
                 ball.vy *= -1
             } else if (paddleBallColSide.side === "down" && ball.vy > 0) {
+                let ballPlacementPercentage = (ball.x - (paddle.x + paddleWidth / 2) + ballSize / 2) / (paddleWidth / 2)
+                let ballSpeedAngle = Math.atan2(ball.vy, ball.vx) - Math.PI / 6 * ballPlacementPercentage
+                // ballSpeedAngle = Math.min(Math.max(ballSpeedAngle, Math.PI * 5 / 6), Math.PI * 1 / 6)
+                ball.vx = ballSpeed * Math.cos(ballSpeedAngle)
+                ball.vy = ballSpeed * Math.sin(ballSpeedAngle)
+                console.log(ballSpeedAngle)
                 ball.y -= paddleBallColSide.len
                 ball.vy *= -1
             } else if (paddleBallColSide.side === "left" && ball.vx < 0) {
@@ -246,10 +252,10 @@ function startGame() {
                 ball.x -= brickBallColSide.len
                 ball.vx *= -1
             }
-            gameBallSpeed += 3
+            ballSpeed += 3
             ballSpeedAngle = Math.atan2(ball.vy, ball.vx)
-            ball.vx = gameBallSpeed * Math.cos(ballSpeedAngle)
-            ball.vy = gameBallSpeed * Math.sin(ballSpeedAngle)
+            ball.vx = ballSpeed * Math.cos(ballSpeedAngle)
+            ball.vy = ballSpeed * Math.sin(ballSpeedAngle)
             brick.active = false
             score += 1
             if (score >= bricks.length) {
