@@ -16,18 +16,47 @@ const paddleInitialY = screenHeight - 30
 const paddleSpeed = 400
 
 const ballSize = 10
-const ballSpeed = 500
+const ballSpeed = 380
 const ballInitialX = screenWidth / 2 - ballSize / 2
 const ballInitialY = paddleInitialY - ballSize
 
-const numBricksX = 10
-const numBricksY = 5
+const numBrickCols = 10
+const numBrickRows = 5
 const brickRowColors = ["#993300", "#FF0000", "#FF99CC", "#00FF00", "#FFFF99"]
 
 // Helpers
 function clearBg(color = "black") {
     ctx.fillStyle = color
     ctx.fillRect(0, 0, screenWidth, screenHeight)
+}
+
+function drawBevelRect(x, y, width, height, color) {
+    const bev = 4;
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, width, height)
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.4)"
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + width, y)
+    ctx.lineTo(x + width - bev, y + bev)
+    ctx.lineTo(x + bev, y + bev)
+    ctx.lineTo(x + bev, y + height - bev)
+    ctx.lineTo(x, y + height)
+    ctx.closePath()
+    ctx.fill()
+
+    // Donji i desni rub
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.beginPath();
+    ctx.moveTo(x + width, y);
+    ctx.lineTo(x + width, y + height);
+    ctx.lineTo(x, y + height);
+    ctx.lineTo(x + bev, y + height - bev);
+    ctx.lineTo(x + width - bev, y + height - bev);
+    ctx.lineTo(x + width - bev, y + bev);
+    ctx.closePath();
+    ctx.fill();
 }
 
 /**
@@ -40,17 +69,30 @@ function detectAABB(obj1, obj2) {
     if (obj1.x + obj1.width >= obj2.x && obj1.x <= obj2.x + obj2.width) {
         if (obj1.y <= obj2.y + obj2.height && obj1.y + obj1.height >= obj2.y) {
             let collisionSide = null
-            const lUp = Math.abs(obj1.y - (obj2.y + obj2.height))
-            const lDown = Math.abs((obj1.y + obj1.height) - obj2.y)
-            const lLeft = Math.abs(obj1.x - (obj2.x + obj2.width))
-            const lRight = Math.abs((obj1.x + obj1.width) - obj2.x)
-            const lMin = Math.min(lUp, lDown, lLeft, lRight)
-            if (lUp === lMin) collisionSide = "up"
-            else if (lDown === lMin) collisionSide = "down"
-            else if (lLeft === lMin) collisionSide = "left"
-            else if (lRight === lMin) collisionSide = "right"
+            let collisionLen = null
+            const lUp = obj1.y - (obj2.y + obj2.height)
+            const lDown = (obj1.y + obj1.height) - obj2.y
+            const lLeft = obj1.x - (obj2.x + obj2.width)
+            const lRight = (obj1.x + obj1.width) - obj2.x
+            const lMin = Math.min(Math.abs(lUp), Math.abs(lDown), Math.abs(lLeft), Math.abs(lRight))
+            if (Math.abs(lUp) === lMin) {
+                collisionSide = "up"
+                collisionLen = lUp
+            }
+            else if (Math.abs(lDown) === lMin) {
+                collisionSide = "down"
+                collisionLen = lDown
+            }
+            else if (Math.abs(lLeft) === lMin) {
+                collisionSide = "left"
+                collisionLen = lLeft
+            }
+            else if (Math.abs(lRight) === lMin) {
+                collisionSide = "right"
+                collisionLen = lRight
+            }
 
-            return collisionSide
+            return { side: collisionSide, len: collisionLen }
         }
     }
     return null
@@ -58,8 +100,8 @@ function detectAABB(obj1, obj2) {
 
 function initBricks() {
     let bricks = []
-    for (let i = 0; i < numBricksY; i++) {
-        for (let j = 0; j < numBricksX; j++) {
+    for (let i = 0; i < numBrickRows; i++) {
+        for (let j = 0; j < numBrickCols; j++) {
             bricks.push({ 
                 x: brickStartX + j * (brickWidth + 30),
                 y: brickStartY + i * (brickHeight + 15),
@@ -102,9 +144,14 @@ function startGame() {
     let time = undefined
     let bricks = initBricks()
     let score = 0
-    const maxScore = bricks.length
+    const maxScore = parseInt(localStorage.getItem("maxScore") ?? "0")
     const paddle = { x: paddleInitialX, y: paddleInitialY }
-    const ball = { x: ballInitialX, y: ballInitialY, vx: ballSpeed, vy: -ballSpeed }
+    const randNum = Math.random()
+    const angle = randNum < 0.5 ? Math.PI / 4 : Math.PI * 3 / 4
+    let gameBallSpeed = ballSpeed
+    const initBallSpeedX = gameBallSpeed * Math.cos(angle)
+    const initBallSpeedY = gameBallSpeed * Math.sin(angle)
+    const ball = { x: ballInitialX, y: ballInitialY, vx: initBallSpeedX, vy: initBallSpeedY }
     let movePaddleLeft = false
     let movePaddleRight = false
     function handlePaddleKeyPress(ev) {
@@ -130,17 +177,21 @@ function startGame() {
         // Collisions
         // Window borders
         if (ball.x <= 0 && ball.vx < 0) {
+            ball.x = 0
             ball.vx *= -1
         } 
         if (ball.x + ballSize >= screenWidth && ball.vx > 0) {
+            ball.x = screenWidth - ballSize
             ball.vx *= -1
         }
         if (ball.y <= 0 && ball.vy < 0) {
+            ball.y = 0
             ball.vy *= -1
         }
-        if (ball.y + ballSize >= screenHeight && ball.vy > 0) {
-            // Loss
-            // ball.vy *= -1
+        if (ball.y + ballSize >= screenHeight && ball.vy > 0) { // Loss
+            if (score > maxScore) {
+                localStorage.setItem("maxScore", score.toString())
+            }
             removeEventListener("keydown", handlePaddleKeyPress)
             removeEventListener("keyup", handlePaddleKeyPress)
             gameState = gameOver
@@ -153,11 +204,23 @@ function startGame() {
             { x: ball.x, y: ball.y, width: ballSize, height: ballSize },
             { x: paddle.x, y: paddle.y, width: paddleWidth, height: paddleHeight }
         )
-        if (paddleBallColSide === "up" && ball.vy < 0) ball.vy *= -1
-        else if (paddleBallColSide === "down" && ball.vy > 0) ball.vy *= -1
-        else if (paddleBallColSide === "left" && ball.vx < 0) ball.vx *= -1
-        else if (paddleBallColSide === "right" && ball.vx > 0) ball.vx *= -1
-
+        if (paddleBallColSide) {
+            // TODO: set ball position to paddle surface
+            if (paddleBallColSide.side === "up" && ball.vy < 0) {
+                ball.y -= paddleBallColSide.len
+                ball.vy *= -1
+            } else if (paddleBallColSide.side === "down" && ball.vy > 0) {
+                ball.y -= paddleBallColSide.len
+                ball.vy *= -1
+            } else if (paddleBallColSide.side === "left" && ball.vx < 0) {
+                ball.x -= paddleBallColSide.len
+                ball.vx *= -1
+            } 
+            else if (paddleBallColSide.side === "right" && ball.vx > 0) {
+                ball.x -= paddleBallColSide.len
+                ball.vx *= -1
+            }
+        }
 
         // Bricks + ball (AABB)
         for (let brick of bricks) {
@@ -167,14 +230,32 @@ function startGame() {
                 {x: brick.x, y: brick.y, width: brickWidth, height: brickHeight}
             )
             if (brickBallColSide === null) continue
-
-            if (brickBallColSide === "up" && ball.vy < 0) ball.vy *= -1
-            else if (brickBallColSide === "down" && ball.vy > 0) ball.vy *= -1
-            else if (brickBallColSide === "left" && ball.vx < 0) ball.vx *= -1
-            else if (brickBallColSide === "right" && ball.vx > 0) ball.vx *= -1
+            if (brickBallColSide.side === "up" && ball.vy < 0) {
+                ball.y -= brickBallColSide.len
+                ball.vy *= -1
+            }
+            else if (brickBallColSide.side === "down" && ball.vy > 0) {
+                ball.y -= brickBallColSide.len
+                ball.vy *= -1
+            }
+            else if (brickBallColSide.side === "left" && ball.vx < 0) {
+                ball.x -= brickBallColSide.len
+                ball.vx *= -1
+            }
+            else if (brickBallColSide.side === "right" && ball.vx > 0) {
+                ball.x -= brickBallColSide.len
+                ball.vx *= -1
+            }
+            gameBallSpeed += 3
+            ballSpeedAngle = Math.atan2(ball.vy, ball.vx)
+            ball.vx = gameBallSpeed * Math.cos(ballSpeedAngle)
+            ball.vy = gameBallSpeed * Math.sin(ballSpeedAngle)
             brick.active = false
             score += 1
-            if (score >= maxScore) {
+            if (score >= bricks.length) {
+                if (score > maxScore) {
+                    localStorage.setItem("maxScore", score.toString())
+                }
                 gameState = youWin
                 gameState()
                 return
@@ -184,20 +265,18 @@ function startGame() {
 
         // Rendering
         clearBg()
-        for (let brick of bricks) {
-            if (!brick.active) continue
-            ctx.fillStyle = brick.color
-            ctx.fillRect(brick.x, brick.y, brickWidth, brickHeight)
-        }
-        ctx.fillStyle = "gray"
-        ctx.fillRect(paddle.x, paddle.y, paddleWidth, paddleHeight)
         ctx.fillStyle = "white"
-        ctx.fillRect(ball.x, ball.y, ballSize, ballSize)
         ctx.textBaseline = "top"
         ctx.textAlign = "left"
         ctx.fillText(`${score}`, 20, 20)
         ctx.textAlign = "right"
         ctx.fillText(`${maxScore}`, screenWidth - 100, 20)
+        for (let brick of bricks) {
+            if (!brick.active) continue
+            drawBevelRect(brick.x, brick.y, brickWidth, brickHeight, brick.color)
+        }
+        drawBevelRect(paddle.x, paddle.y, paddleWidth, paddleHeight, "gray")
+        drawBevelRect(ball.x, ball.y, ballSize, ballSize, "white")
 
         requestAnimationFrame(update)
     }
