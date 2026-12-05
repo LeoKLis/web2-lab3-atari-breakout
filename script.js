@@ -1,3 +1,7 @@
+// Game is architectured with state design pattern
+// There are four states:
+// startScreen, startGame, gameOver, youWin
+
 cbreakout = document.getElementById("cbreakout")
 ctx = cbreakout.getContext("2d")
 
@@ -19,17 +23,30 @@ const ballSize = 10
 const initialBallSpeed = 380
 const ballInitialX = screenWidth / 2 - ballSize / 2
 const ballInitialY = paddleInitialY - ballSize - 5
+const ballSpeedupIncr = 3
 
 const numBrickCols = 10
 const numBrickRows = 5
 const brickRowColors = ["#993300", "#FF0000", "#FF99CC", "#00FF00", "#FFFF99"]
 
 // Helpers
+/**
+ * Fills a full screen with one color
+ * @param {string} color background color
+ */
 function clearBg(color = "black") {
     ctx.fillStyle = color
     ctx.fillRect(0, 0, screenWidth, screenHeight)
 }
 
+/**
+ * Draws rectangle with bevel "3D" effect
+ * @param {number} x horizontal coordinate
+ * @param {number} y vertical coordinate
+ * @param {number} width rectangle width
+ * @param {number} height rectangle height
+ * @param {string} color rectangle color
+ */
 function drawBevelRect(x, y, width, height, color) {
     const bev = 4;
     ctx.fillStyle = color
@@ -57,6 +74,24 @@ function drawBevelRect(x, y, width, height, color) {
     ctx.lineTo(x + width - bev, y + bev);
     ctx.closePath();
     ctx.fill();
+}
+
+/**
+ * Renders text to screen with given coordinates, alignment, color and font size
+ * @param {string} text text to render
+ * @param {number} x horizontal coordinate
+ * @param {number} y vertical coordinate
+ * @param {number} fontSize font size
+ * @param {string} color text color
+ * @param {string} textAlign center of horizontal alignment
+ * @param {string} textBaseline center of vertical alignment
+ */
+function drawText(text, x, y, fontSize, color = "white", textAlign = "center", textBaseline = "middle") {
+    ctx.fillStyle = color
+    ctx.font = `bold ${fontSize}px Verdana`
+    ctx.textAlign = textAlign
+    ctx.textBaseline = textBaseline
+    ctx.fillText(text, x, y)
 }
 
 /**
@@ -98,6 +133,21 @@ function detectAABB(obj1, obj2) {
     return null
 }
 
+/**
+ * Clamps a value between min and max values
+ * @param {number} val value to clamp
+ * @param {number} min minimum clamp value
+ * @param {number} max maximum clamp value
+ * @returns 
+ */
+function clamp(val, min, max) {
+    return Math.min(Math.max(val, min), max)
+}
+
+/**
+ * Generates bricks with required positions and colors
+ * @returns array of 50 activated bricks with assigned coordinates and colors
+ */
 function initBricks() {
     let bricks = []
     for (let i = 0; i < numBrickRows; i++) {
@@ -114,49 +164,47 @@ function initBricks() {
 }
 
 // Game states
+/**
+ * Renders a title screen and waits for space press
+ */
 function startScreen() {
     clearBg()
 
-    ctx.fillStyle = "white"
-    ctx.font = "bold 36px Verdana"
-    ctx.textAlign = "center"
-    ctx.textBaseline = "middle"
     let x = screenWidth / 2
     let y = screenHeight / 2
-    ctx.fillText("BREAKOUT", x, y)
+    drawText("BREAKOUT", x, y, 36)
+    // Half of title "BREAKOUT" (36px), 10px diff and half of "Press SPACE..."(18px)
+    drawText("Press SPACE to begin", x, y + 36/2 + 10 + 18/2, 18)
 
-    ctx.font = "bold 18px Verdana"
-    // Half of title(36px), 10px diff and half of "Press SPACE..."(18px)
-    ctx.fillText("Press SPACE to begin", x, y + 36/2 + 10 + 18/2)
-
-    function handleSpacePress(ev) {
+    document.addEventListener("keydown", (ev) => {
         if (ev.code === "Space") {
-            document.removeEventListener("keydown", handleSpacePress)
             gameState = startGame
             gameState()
         }
-    }
-
-    document.addEventListener("keydown", handleSpacePress)
+    }, { once: true })
 }
 
+/**
+ * Initializes and runs a game
+ */
 function startGame() {
     let time = undefined
     let bricks = initBricks()
     let score = 0
-    const maxScore = parseInt(localStorage.getItem("maxScore") ?? "0")
+    const maxScore = parseInt(localStorage?.getItem("maxScore") ?? "0")
     const paddle = { x: paddleInitialX, y: paddleInitialY }
-    const randNum = Math.random()
-    const angle = randNum < 0.5 ? Math.PI / 4 : Math.PI * 3 / 4
+    const angle = Math.random() < 0.5 ? Math.PI / 4 : Math.PI * 3 / 4
     let ballSpeed = initialBallSpeed
-    const initBallSpeedX = ballSpeed * Math.cos(angle)
-    const initBallSpeedY = ballSpeed * Math.sin(angle)
-    const ball = { x: ballInitialX, y: ballInitialY, vx: initBallSpeedX, vy: -initBallSpeedY }
+    const ballSpeedX = ballSpeed * Math.cos(angle)
+    const ballSpeedY = ballSpeed * Math.sin(angle)
+    const ball = { x: ballInitialX, y: ballInitialY, vx: ballSpeedX, vy: -ballSpeedY }
     let movePaddleLeft = false
     let movePaddleRight = false
     function handlePaddleKeyPress(ev) {
-        if (ev.key === "ArrowLeft") movePaddleLeft = ev.type === "keydown" ? true : false
-        if (ev.key === "ArrowRight") movePaddleRight = ev.type === "keydown" ? true : false
+        if (ev.key === "ArrowLeft" || ev.key === "a") 
+            movePaddleLeft = ev.type === "keydown" ? true : false
+        if (ev.key === "ArrowRight" || ev.key === "d") 
+            movePaddleRight = ev.type === "keydown" ? true : false
     }
     addEventListener("keydown", handlePaddleKeyPress)
     addEventListener("keyup", handlePaddleKeyPress)
@@ -167,8 +215,10 @@ function startGame() {
         time = timestamp
 
         // Input
-        if (movePaddleLeft && paddle.x >= 0) paddle.x -= paddleSpeed * deltaTime
-        if (movePaddleRight && paddle.x + paddleWidth <= screenWidth) paddle.x += paddleSpeed * deltaTime
+        if (movePaddleLeft && paddle.x >= 0)
+            paddle.x -= paddleSpeed * deltaTime
+        if (movePaddleRight && paddle.x + paddleWidth <= screenWidth)
+            paddle.x += paddleSpeed * deltaTime
 
         // Ball
         ball.x += ball.vx * deltaTime
@@ -188,10 +238,10 @@ function startGame() {
             ball.y = 0
             ball.vy *= -1
         }
-        if (ball.y + ballSize >= screenHeight && ball.vy > 0) { // Loss
-            if (score > maxScore) {
+        if (ball.y + ballSize >= screenHeight && ball.vy > 0) {
+            // Lost
+            if (score > maxScore)
                 localStorage.setItem("maxScore", score.toString())
-            }
             removeEventListener("keydown", handlePaddleKeyPress)
             removeEventListener("keyup", handlePaddleKeyPress)
             gameState = gameOver
@@ -199,7 +249,7 @@ function startGame() {
             return
         }
 
-        // Paddle + ball
+        // Paddle + ball (AABB)
         const paddleBallColSide = detectAABB(
             { x: ball.x, y: ball.y, width: ballSize, height: ballSize },
             { x: paddle.x, y: paddle.y, width: paddleWidth, height: paddleHeight }
@@ -211,7 +261,7 @@ function startGame() {
             } else if (paddleBallColSide.side === "down" && ball.vy > 0) {
                 let ballPlacementPercentage = (ball.x - (paddle.x + paddleWidth / 2) + ballSize / 2) / (paddleWidth / 2)
                 let ballSpeedAngle = Math.atan2(ball.vy, ball.vx) - Math.PI / 6 * ballPlacementPercentage
-                ballSpeedAngle = Math.min(Math.max(ballSpeedAngle, Math.PI * 1 / 6), Math.PI * 5 / 6)
+                ballSpeedAngle = clamp(ballSpeedAngle, Math.PI * 1 / 6, Math.PI * 5 / 6);
                 ball.vx = ballSpeed * Math.cos(ballSpeedAngle)
                 ball.vy = ballSpeed * Math.sin(ballSpeedAngle)
                 ball.y -= paddleBallColSide.len
@@ -250,16 +300,18 @@ function startGame() {
                 ball.x -= brickBallColSide.len
                 ball.vx *= -1
             }
-            ballSpeed += 3
+            ballSpeed += ballSpeedupIncr
             ballSpeedAngle = Math.atan2(ball.vy, ball.vx)
             ball.vx = ballSpeed * Math.cos(ballSpeedAngle)
             ball.vy = ballSpeed * Math.sin(ballSpeedAngle)
             brick.active = false
             score += 1
             if (score >= bricks.length) {
-                if (score > maxScore) {
+                // Won
+                if (score > maxScore)
                     localStorage.setItem("maxScore", score.toString())
-                }
+                removeEventListener("keydown", handlePaddleKeyPress)
+                removeEventListener("keyup", handlePaddleKeyPress)
                 gameState = youWin
                 gameState()
                 return
@@ -269,12 +321,8 @@ function startGame() {
 
         // Rendering
         clearBg()
-        ctx.fillStyle = "white"
-        ctx.textBaseline = "top"
-        ctx.textAlign = "left"
-        ctx.fillText(`${score}`, 20, 20)
-        ctx.textAlign = "right"
-        ctx.fillText(`${maxScore}`, screenWidth - 100, 20)
+        drawText(`${score}`, 20, 20, 18, "white", "left", "top")
+        drawText(`${maxScore}`, screenWidth - 100, 20, 18, "white", "right", "top")
         for (let brick of bricks) {
             if (!brick.active) continue
             drawBevelRect(brick.x, brick.y, brickWidth, brickHeight, brick.color)
@@ -287,38 +335,32 @@ function startGame() {
     requestAnimationFrame(update)
 }
 
+/**
+ * Renders game over screen and waits for space press
+ */
 function gameOver() {
     clearBg()
-    ctx.fillStyle = "yellow"
-    ctx.textAlign = "center"
-    ctx.textBaseline = "middle"
-    ctx.font = "bold 40px Verdana"
-    ctx.fillText("GAME OVER", screenWidth / 2, screenHeight / 2)
-    function handleSpacePress(ev) {
+    drawText("GAME OVER", screenWidth / 2, screenHeight / 2, 40, "yellow")
+    addEventListener("keydown", (ev) => {
         if (ev.code === "Space") {
-            removeEventListener("keydown", handleSpacePress)
             gameState = startScreen
             gameState()
         }
-    }
-    addEventListener("keydown", handleSpacePress)
+    }, { once: true })
 }
 
+/**
+ * Renders win screen and waits for space press
+ */
 function youWin() {
     clearBg()
-    ctx.fillStyle = "yellow"
-    ctx.textAlign = "center"
-    ctx.textBaseline = "middle"
-    ctx.font = "bold 40px Verdana"
-    ctx.fillText("YOU WON!", screenWidth / 2, screenHeight / 2)
-    function handleSpacePress(ev) {
+    drawText("YOU WON!", screenWidth / 2, screenHeight / 2, 40, "yellow")
+    addEventListener("keydown", (ev) => {
         if (ev.code === "Space") {
-            removeEventListener("keydown", handleSpacePress)
             gameState = startScreen
             gameState()
         }
-    }
-    addEventListener("keydown", handleSpacePress)
+    }, { once: true })
 }
 
 let gameState = startScreen
