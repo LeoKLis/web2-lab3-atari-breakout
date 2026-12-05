@@ -199,23 +199,21 @@ function startGame() {
             return
         }
 
-        // Paddle + ball (TODO: impl ball direction change)
+        // Paddle + ball
         const paddleBallColSide = detectAABB(
             { x: ball.x, y: ball.y, width: ballSize, height: ballSize },
             { x: paddle.x, y: paddle.y, width: paddleWidth, height: paddleHeight }
         )
         if (paddleBallColSide) {
-            // TODO: set ball position to paddle surface
             if (paddleBallColSide.side === "up" && ball.vy < 0) {
                 ball.y -= paddleBallColSide.len
                 ball.vy *= -1
             } else if (paddleBallColSide.side === "down" && ball.vy > 0) {
                 let ballPlacementPercentage = (ball.x - (paddle.x + paddleWidth / 2) + ballSize / 2) / (paddleWidth / 2)
                 let ballSpeedAngle = Math.atan2(ball.vy, ball.vx) - Math.PI / 6 * ballPlacementPercentage
-                // ballSpeedAngle = Math.min(Math.max(ballSpeedAngle, Math.PI * 5 / 6), Math.PI * 1 / 6)
+                ballSpeedAngle = Math.min(Math.max(ballSpeedAngle, Math.PI * 1 / 6), Math.PI * 5 / 6)
                 ball.vx = ballSpeed * Math.cos(ballSpeedAngle)
                 ball.vy = ballSpeed * Math.sin(ballSpeedAngle)
-                console.log(ballSpeedAngle)
                 ball.y -= paddleBallColSide.len
                 ball.vy *= -1
             } else if (paddleBallColSide.side === "left" && ball.vx < 0) {
