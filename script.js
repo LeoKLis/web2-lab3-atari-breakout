@@ -176,12 +176,15 @@ function startScreen() {
     // Half of title "BREAKOUT" (36px), 10px diff and half of "Press SPACE..."(18px)
     drawText("Press SPACE to begin", x, y + 36/2 + 10 + 18/2, 18)
 
-    document.addEventListener("keydown", (ev) => {
+    function handleSpacePress(ev) {
         if (ev.code === "Space") {
+            document.removeEventListener("keydown", handleSpacePress)
             gameState = startGame
             gameState()
         }
-    }, { once: true })
+    }
+
+    document.addEventListener("keydown", handleSpacePress)
 }
 
 /**
@@ -206,8 +209,8 @@ function startGame() {
         if (ev.key === "ArrowRight" || ev.key === "d") 
             movePaddleRight = ev.type === "keydown" ? true : false
     }
-    addEventListener("keydown", handlePaddleKeyPress)
-    addEventListener("keyup", handlePaddleKeyPress)
+    document.addEventListener("keydown", handlePaddleKeyPress)
+    document.addEventListener("keyup", handlePaddleKeyPress)
     function update(timestamp) {
         // Time
         if (!time) time = timestamp
@@ -242,8 +245,8 @@ function startGame() {
             // Lost
             if (score > maxScore)
                 localStorage.setItem("maxScore", score.toString())
-            removeEventListener("keydown", handlePaddleKeyPress)
-            removeEventListener("keyup", handlePaddleKeyPress)
+            document.removeEventListener("keydown", handlePaddleKeyPress)
+            document.removeEventListener("keyup", handlePaddleKeyPress)
             gameState = gameOver
             gameState()
             return
@@ -310,8 +313,8 @@ function startGame() {
                 // Won
                 if (score > maxScore)
                     localStorage.setItem("maxScore", score.toString())
-                removeEventListener("keydown", handlePaddleKeyPress)
-                removeEventListener("keyup", handlePaddleKeyPress)
+                document.removeEventListener("keydown", handlePaddleKeyPress)
+                document.removeEventListener("keyup", handlePaddleKeyPress)
                 gameState = youWin
                 gameState()
                 return
@@ -341,12 +344,15 @@ function startGame() {
 function gameOver() {
     clearBg()
     drawText("GAME OVER", screenWidth / 2, screenHeight / 2, 40, "yellow")
-    addEventListener("keydown", (ev) => {
+
+    function handleSpacePress(ev) {
         if (ev.code === "Space") {
+            document.removeEventListener("keydown", handleSpacePress)
             gameState = startScreen
             gameState()
         }
-    }, { once: true })
+    }
+    document.addEventListener("keydown", handleSpacePress)
 }
 
 /**
@@ -355,12 +361,14 @@ function gameOver() {
 function youWin() {
     clearBg()
     drawText("YOU WON!", screenWidth / 2, screenHeight / 2, 40, "yellow")
-    addEventListener("keydown", (ev) => {
+    function handleSpacePress(ev) {
         if (ev.code === "Space") {
+            document.removeEventListener("keydown", handleSpacePress)
             gameState = startScreen
             gameState()
         }
-    }, { once: true })
+    }
+    document.addEventListener("keydown", handleSpacePress)
 }
 
 let gameState = startScreen
